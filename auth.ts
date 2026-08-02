@@ -28,6 +28,12 @@ function stravaProvider(): OAuthConfig<StravaProfile> {
       },
     },
     token: "https://www.strava.com/oauth/token",
+    client: {
+      // Strava's token endpoint expects client_id/client_secret in the POST
+      // body, not the default HTTP Basic Auth header — without this, token
+      // exchange fails with a non-2xx response from Strava.
+      token_endpoint_auth_method: "client_secret_post",
+    },
     userinfo: {
       url: "https://www.strava.com/api/v3/athlete",
       async request({ tokens }: { tokens: { access_token?: string } }) {
