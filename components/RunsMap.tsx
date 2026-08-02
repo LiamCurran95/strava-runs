@@ -18,6 +18,21 @@ export default function RunsMap({ userName }: { userName?: string | null }) {
   const [year, setYear] = useState<string>("all");
   const [mode, setMode] = useState<"static" | "playback">("static");
   const [theme, setTheme] = useState<Theme>("dark");
+  const [importState, setImportState] = useState<
+    { status: "idle" } | { status: "loading" } | { status: "done"; imported: number } | { status: "error" }
+  >({ status: "idle" });
+
+  async function importHistory() {
+    setImportState({ status: "loading" });
+    try {
+      const res = await fetch("/api/strava/import", { method: "POST" });
+      if (!res.ok) throw new Error("import failed");
+      const { imported } = await res.json();
+      setImportState({ status: "done", imported });
+    } catch {
+      setImportState({ status: "error" });
+    }
+  }
 
   const runs = useMemo(
     () => (year === "all" ? sampleRuns : sampleRuns.filter((r) => r.date.startsWith(year))),
@@ -170,6 +185,34 @@ export default function RunsMap({ userName }: { userName?: string | null }) {
         </div>
 
         <div style={{ fontSize: 12, color: p.muted }}>{runs.length} runs shown</div>
+
+        <div>
+          <button
+            onClick={importHistory}
+            disabled={importState.status === "loading"}
+            style={{
+              width: "100%",
+              padding: "8px 12px",
+              borderRadius: 8,
+              border: "none",
+              cursor: importState.status === "loading" ? "default" : "pointer",
+              background: p.bg2,
+              color: p.fg1,
+              fontSize: 12,
+              opacity: importState.status === "loading" ? 0.6 : 1,
+            }}
+          >
+            {importState.status === "loading" ? "Importing…" : "Import my history"}
+          </button>
+          {importState.status === "done" && (
+            <div style={{ fontSize: 11, color: p.muted, marginTop: 4 }}>
+              Imported {importState.imported} run{importState.imported === 1 ? "" : "s"}.
+            </div>
+          )}
+          {importState.status === "error" && (
+            <div style={{ fontSize: 11, color: p.red, marginTop: 4 }}>Import failed — try again.</div>
+          )}
+        </div>
       </div>
 
       <div style={{ position: "relative", flex: 1 }}>

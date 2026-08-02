@@ -27,52 +27,58 @@ type StravaWebhookEvent = {
 };
 
 export async function POST(request: NextRequest) {
-  const event: StravaWebhookEvent = await request.json();
+  try {
+    const event: StravaWebhookEvent = await request.json();
 
-  const [account] = await db
-    .select()
-    .from(accounts)
-    .where(and(eq(accounts.provider, "strava"), eq(accounts.providerAccountId, String(event.owner_id))));
+    const [account] = await db
+      .select()
+      .from(accounts)
+      .where(and(eq(accounts.provider, "strava"), eq(accounts.providerAccountId, String(event.owner_id))));
 
-  if (!account) {
-    // No user linked to this athlete (e.g. already deauthorized) — nothing to do.
-    return NextResponse.json({ ok: true });
-  }
+    if (!account) {
+      // No user linked to this athlete (e.g. already deauthorized) — nothing to do.
+      return NextResponse.json({ ok: true });
+    }
 
-  if (event.object_type === "athlete" && event.updates?.authorized === "false") {
-    // Deauthorization — remove the stored account/tokens, per Strava's data retention rules.
-    await db.delete(accounts).where(eq(accounts.userId, account.userId));
-    return NextResponse.json({ ok: true });
-  }
+    if (event.object_type === "athlete" && event.updates?.authorized === "false") {
+      // Deauthorization — remove the stored account/tokens, per Strava's data retention rules.
+      await db.delete(accounts).where(eq(accounts.userId, account.userId));
+      return NextResponse.json({ ok: true });
+    }
 
-  if (event.object_type !== "activity") {
-    return NextResponse.json({ ok: true });
-  }
+    if (event.object_type !== "activity") {
+      return NextResponse.json({ ok: true });
+    }
 
-  if (event.aspect_type === "delete") {
+    if (event.aspect_type === "delete") {
+      await db
+        .delete(activities)
+        .where(
+          and(eq(activities.userId, account.userId), eq(activities.stravaActivityId, BigInt(event.object_id)))
+        );
+      return NextResponse.json({ ok: true });
+    }
+
+    const accessToken = await getValidAccessToken(account.userId);
+    const activity = await getActivity(accessToken, event.object_id);
+
+    if (!isTrackedRunType(activity)) {
+      return NextResponse.json({ ok: true });
+    }
+
+    const row = toActivityRow(activity, account.userId);
     await db
-      .delete(activities)
-      .where(
-        and(eq(activities.userId, account.userId), eq(activities.stravaActivityId, BigInt(event.object_id)))
-      );
+      .insert(activities)
+      .values(row)
+      .onConflictDoUpdate({
+        target: [activities.userId, activities.stravaActivityId],
+        set: row,
+      });
+
     return NextResponse.json({ ok: true });
+  } catch (error) {
+    // Non-2xx tells Strava to retry the event later, per their webhook delivery semantics.
+    console.error("Strava webhook processing failed:", error);
+    return NextResponse.json({ error: "processing failed" }, { status: 502 });
   }
-
-  const accessToken = await getValidAccessToken(account.userId);
-  const activity = await getActivity(accessToken, event.object_id);
-
-  if (!isTrackedRunType(activity)) {
-    return NextResponse.json({ ok: true });
-  }
-
-  const row = toActivityRow(activity, account.userId);
-  await db
-    .insert(activities)
-    .values(row)
-    .onConflictDoUpdate({
-      target: [activities.userId, activities.stravaActivityId],
-      set: row,
-    });
-
-  return NextResponse.json({ ok: true });
 }
