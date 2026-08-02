@@ -3,3 +3,10 @@
 node_modules/
 .next/
 .vercel
+out/
+build/
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+.pnpm-debug.log*
