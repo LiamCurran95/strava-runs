@@ -6,15 +6,23 @@
 // the map fills the remaining space.
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { MapCanvas } from "@/components/MapCanvas";
 import { usePlayback } from "@/hooks/usePlayback";
-import { sampleRuns, availableYears } from "@/lib/sample-runs";
+import type { Run } from "@/lib/types";
 import { gruvbox, type Palette, type Theme } from "@/lib/gruvbox";
 import { signOutAction } from "@/app/actions";
 
 const SIDEBAR_WIDTH = 280;
 
-export default function RunsMap({ userName }: { userName?: string | null }) {
+export default function RunsMap({
+  runs: allRuns,
+  userName,
+}: {
+  runs: Run[];
+  userName?: string | null;
+}) {
+  const router = useRouter();
   const [year, setYear] = useState<string>("all");
   const [mode, setMode] = useState<"static" | "playback">("static");
   const [theme, setTheme] = useState<Theme>("dark");
@@ -29,14 +37,19 @@ export default function RunsMap({ userName }: { userName?: string | null }) {
       if (!res.ok) throw new Error("import failed");
       const { imported } = await res.json();
       setImportState({ status: "done", imported });
+      router.refresh(); // re-fetch the server-rendered run list so new imports show up
     } catch {
       setImportState({ status: "error" });
     }
   }
 
+  const availableYears = useMemo(
+    () => Array.from(new Set(allRuns.map((r) => r.date.slice(0, 4)))).sort(),
+    [allRuns]
+  );
   const runs = useMemo(
-    () => (year === "all" ? sampleRuns : sampleRuns.filter((r) => r.date.startsWith(year))),
-    [year]
+    () => (year === "all" ? allRuns : allRuns.filter((r) => r.date.startsWith(year))),
+    [allRuns, year]
   );
   const playback = usePlayback(runs);
   const p = gruvbox[theme];
@@ -218,6 +231,7 @@ export default function RunsMap({ userName }: { userName?: string | null }) {
       <div style={{ position: "relative", flex: 1 }}>
         <MapCanvas
           runs={runs}
+          allRuns={allRuns}
           mode={mode}
           theme={theme}
           playbackRunIndex={playback.runIndex}

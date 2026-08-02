@@ -4,7 +4,7 @@
 // filtered run list, driving the map's Playback mode.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { SampleRun } from "@/lib/sample-runs";
+import type { Run } from "@/lib/types";
 
 export type PlaybackState = {
   playing: boolean;
@@ -20,7 +20,7 @@ export type PlaybackState = {
   reset: () => void;
 };
 
-export function usePlayback(runs: SampleRun[]): PlaybackState {
+export function usePlayback(runs: Run[]): PlaybackState {
   const totalPoints = runs.reduce((sum, r) => sum + r.points.length, 0) || 1;
 
   const [playing, setPlaying] = useState(false);
@@ -88,7 +88,7 @@ export function usePlayback(runs: SampleRun[]): PlaybackState {
   };
 }
 
-function flatToRunPoint(runs: SampleRun[], cursor: number) {
+function flatToRunPoint(runs: Run[], cursor: number) {
   let remaining = cursor;
   for (let i = 0; i < runs.length; i++) {
     const len = runs[i].points.length;

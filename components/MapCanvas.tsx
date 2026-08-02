@@ -3,37 +3,41 @@
 // Draws the filtered runs as Mapbox polylines, either all-at-once (static)
 // or progressively revealed (playback).
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
-import type { SampleRun } from "@/lib/sample-runs";
+import type { Run } from "@/lib/types";
 import { recencyColor, type Theme } from "@/lib/gruvbox";
-import { sampleRuns as allRuns } from "@/lib/sample-runs";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
-const allDates = allRuns.map((r) => new Date(r.date).getTime());
-const minDate = Math.min(...allDates);
-const maxDate = Math.max(...allDates);
-
-function dateFraction(iso: string) {
-  const t = new Date(iso).getTime();
-  return maxDate === minDate ? 1 : (t - minDate) / (maxDate - minDate);
-}
-
 export function MapCanvas({
   runs,
+  allRuns,
   mode,
   theme,
   playbackRunIndex,
   playbackPointIndex,
 }: {
-  runs: SampleRun[];
+  runs: Run[];
+  // Full (unfiltered) run set — recency color is scaled against this so a
+  // run's color doesn't shift when the year filter narrows `runs`.
+  allRuns: Run[];
   mode: "static" | "playback";
   theme: Theme;
   playbackRunIndex: number;
   playbackPointIndex: number;
 }) {
+  const { minDate, maxDate } = useMemo(() => {
+    const dates = allRuns.map((r) => new Date(r.date).getTime());
+    return { minDate: Math.min(...dates), maxDate: Math.max(...dates) };
+  }, [allRuns]);
+
+  function dateFraction(iso: string) {
+    const t = new Date(iso).getTime();
+    return maxDate === minDate ? 1 : (t - minDate) / (maxDate - minDate);
+  }
+
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<mapboxgl.Map | null>(null);
   const loadedRef = useRef(false);

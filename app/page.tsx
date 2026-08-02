@@ -1,4 +1,8 @@
+import { eq } from "drizzle-orm";
 import { auth } from "@/auth";
+import { db } from "@/db";
+import { activities } from "@/db/schema";
+import type { Run } from "@/lib/types";
 import { signInStravaAction } from "@/app/actions";
 import RunsMap from "@/components/RunsMap";
 
@@ -37,5 +41,19 @@ export default async function Home() {
     );
   }
 
-  return <RunsMap userName={session.user.name} />;
+  const rows = await db
+    .select()
+    .from(activities)
+    .where(eq(activities.userId, session.user.id))
+    .orderBy(activities.startedAt);
+
+  const runs: Run[] = rows.map((row) => ({
+    id: row.id,
+    date: row.startedAt.toISOString().slice(0, 10),
+    name: row.name,
+    distanceKm: Number(row.distanceMeters) / 1000,
+    points: row.points,
+  }));
+
+  return <RunsMap runs={runs} userName={session.user.name} />;
 }
