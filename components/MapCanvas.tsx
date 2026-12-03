@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef } from "react";
 import mapboxgl from "mapbox-gl";
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { Run } from "@/lib/types";
-import { recencyColor, type Theme } from "@/lib/gruvbox";
+import { palettes, recencyColor, type Theme } from "@/lib/palette";
 
 mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
@@ -65,7 +65,7 @@ export function MapCanvas({
         layout: { "line-join": "round", "line-cap": "round" },
         paint: {
           "line-color": ["get", "color"],
-          "line-width": 3,
+          "line-width": 2.5,
           "line-opacity": 0.9,
         },
       });
@@ -75,10 +75,10 @@ export function MapCanvas({
         type: "circle",
         source: "tip",
         paint: {
-          "circle-radius": 5,
+          "circle-radius": 6,
           "circle-color": ["get", "color"],
           "circle-stroke-width": 2,
-          "circle-stroke-color": theme === "dark" ? "#282828" : "#fbf1c7",
+          "circle-stroke-color": palettes[theme].bg,
         },
       });
       render();

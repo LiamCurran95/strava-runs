@@ -1,31 +1,34 @@
 "use client";
 
-// Sidebar-cockpit layout, chosen from three prototype variants
-// (see branch prototype/map-ui and Wayfinder ticket #6 on the map).
-// Fixed dashboard sidebar holds mode, year filter, and playback transport;
-// the map fills the remaining space.
+// Sidebar-cockpit layout: a fixed sidebar holds the view mode, playback
+// transport and year filter, and the map fills the rest. Styled after the
+// 1970s NASA graphics standards manual: a red band, numbered sections, black
+// rules, square controls and a spec table.
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MapCanvas } from "@/components/MapCanvas";
 import { usePlayback } from "@/hooks/usePlayback";
 import type { Run } from "@/lib/types";
-import { gruvbox, type Palette, type Theme } from "@/lib/gruvbox";
+import { FONT, palettes, type Palette, type Theme } from "@/lib/palette";
 import { signOutAction } from "@/app/actions";
 
-const SIDEBAR_WIDTH = 280;
+const SIDEBAR_WIDTH = 300;
 
 export default function RunsMap({
   runs: allRuns,
   userName,
+  demo = false,
 }: {
   runs: Run[];
   userName?: string | null;
+  demo?: boolean;
 }) {
   const router = useRouter();
   const [year, setYear] = useState<string>("all");
   const [mode, setMode] = useState<"static" | "playback">("static");
-  const [theme, setTheme] = useState<Theme>("dark");
+  const [theme, setTheme] = useState<Theme>("light");
   const [importState, setImportState] = useState<
     { status: "idle" } | { status: "loading" } | { status: "done"; imported: number } | { status: "error" }
   >({ status: "idle" });
@@ -43,188 +46,214 @@ export default function RunsMap({
     }
   }
 
-  const availableYears = useMemo(
-    () => Array.from(new Set(allRuns.map((r) => r.date.slice(0, 4)))).sort(),
-    [allRuns]
-  );
+  const runsPerYear = useMemo(() => {
+    const counts = new Map<string, number>();
+    allRuns.forEach((r) => counts.set(r.date.slice(0, 4), (counts.get(r.date.slice(0, 4)) ?? 0) + 1));
+    return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [allRuns]);
   const runs = useMemo(
     () => (year === "all" ? allRuns : allRuns.filter((r) => r.date.startsWith(year))),
     [allRuns, year]
   );
+  const totalKm = useMemo(() => runs.reduce((sum, r) => sum + r.distanceKm, 0), [runs]);
   const playback = usePlayback(runs);
-  const p = gruvbox[theme];
+  const p = palettes[theme];
 
   return (
-    <div style={{ position: "fixed", inset: 0, display: "flex", background: p.bg }}>
+    <div style={{ position: "fixed", inset: 0, display: "flex", background: p.bg, fontFamily: FONT }}>
       <div
         style={{
           width: SIDEBAR_WIDTH,
           flexShrink: 0,
-          background: p.bg1,
-          color: p.fg,
-          padding: 20,
+          background: p.bg,
+          color: p.ink,
+          borderRight: `1px solid ${p.ink}`,
           display: "flex",
           flexDirection: "column",
-          gap: 20,
-          fontFamily: "system-ui, sans-serif",
           overflowY: "auto",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong style={{ fontSize: 16 }}>Strava Runs</strong>
-          <button
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            style={{
-              border: "none",
-              background: p.bg2,
-              color: p.fg,
-              borderRadius: 6,
-              width: 30,
-              height: 30,
-              cursor: "pointer",
-            }}
-            aria-label="Toggle theme"
-          >
-            {theme === "dark" ? "☀" : "🌙"}
-          </button>
-        </div>
+        <div style={{ height: 10, background: p.red, flexShrink: 0 }} />
 
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-          <span style={{ color: p.muted }}>{userName ?? "Signed in"}</span>
-          <form action={signOutAction}>
-            <button
-              type="submit"
-              style={{
-                background: "transparent",
-                border: "none",
-                color: p.muted,
-                cursor: "pointer",
-                textDecoration: "underline",
-                fontSize: 12,
-                padding: 0,
-              }}
-            >
-              Sign out
-            </button>
-          </form>
-        </div>
-
-        <div>
-          <div style={{ fontSize: 12, color: p.muted, marginBottom: 6 }}>VIEW</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {(["static", "playback"] as const).map((m) => (
+        <div style={{ padding: 24, display: "flex", flexDirection: "column", gap: 28, flex: 1 }}>
+          <header style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+              <h1 style={{ fontSize: 40, fontWeight: 700, letterSpacing: "-0.03em", lineHeight: 0.9 }}>Trace</h1>
               <button
-                key={m}
-                onClick={() => setMode(m)}
-                style={{
-                  textAlign: "left",
-                  padding: "8px 12px",
-                  borderRadius: 8,
-                  border: "none",
-                  cursor: "pointer",
-                  background: mode === m ? p.aqua : p.bg2,
-                  color: mode === m ? p.bg : p.fg1,
-                  fontWeight: 600,
-                  textTransform: "capitalize",
-                }}
+                onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                style={{ ...cellStyle(false, p), padding: "5px 8px", fontSize: 10 }}
+                aria-label="Toggle theme"
               >
-                {m}
+                {theme === "dark" ? "Day" : "Night"}
               </button>
-            ))}
-          </div>
-        </div>
-
-        {mode === "playback" && (
-          <div>
-            <div style={{ fontSize: 12, color: p.muted, marginBottom: 6 }}>PLAYBACK</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-              <button
-                onClick={playback.toggle}
-                style={{
-                  border: "none",
-                  borderRadius: 8,
-                  width: 34,
-                  height: 34,
-                  background: p.orange,
-                  color: p.bg,
-                  cursor: "pointer",
-                }}
-              >
-                {playback.playing ? "⏸" : "▶"}
-              </button>
-              <select
-                value={playback.speed}
-                onChange={(e) => playback.setSpeed(Number(e.target.value))}
-                style={{
-                  flex: 1,
-                  background: p.bg2,
-                  color: p.fg,
-                  border: "none",
-                  borderRadius: 6,
-                  padding: "6px",
-                }}
-              >
-                {[0.5, 1, 2, 4].map((s) => (
-                  <option key={s} value={s}>
-                    {s}× speed
-                  </option>
-                ))}
-              </select>
             </div>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.001}
-              value={playback.progress}
-              onChange={(e) => playback.scrubTo(Number(e.target.value))}
-              style={{ width: "100%", accentColor: p.orange }}
-            />
-          </div>
-        )}
+            <span style={labelStyle(p)}>Run mapping system</span>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", fontSize: 12 }}>
+              <span style={{ color: p.muted }}>{userName ?? "Signed in"}</span>
+              {demo ? (
+                <Link href="/" style={{ color: p.ink, fontSize: 12, textDecoration: "underline" }}>
+                  Use your own runs
+                </Link>
+              ) : (
+                <form action={signOutAction}>
+                  <button
+                    type="submit"
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: p.ink,
+                      cursor: "pointer",
+                      textDecoration: "underline",
+                      fontSize: 12,
+                      padding: 0,
+                      fontFamily: FONT,
+                    }}
+                  >
+                    Sign out
+                  </button>
+                </form>
+              )}
+            </div>
+          </header>
 
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: 12, color: p.muted, marginBottom: 6 }}>YEAR</div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <button onClick={() => setYear("all")} style={rowStyle(year === "all", p)}>
-              All years
-            </button>
-            {availableYears.map((y) => (
-              <button key={y} onClick={() => setYear(y)} style={rowStyle(year === y, p)}>
-                {y}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ fontSize: 12, color: p.muted }}>{runs.length} runs shown</div>
-
-        <div>
-          <button
-            onClick={importHistory}
-            disabled={importState.status === "loading"}
-            style={{
-              width: "100%",
-              padding: "8px 12px",
-              borderRadius: 8,
-              border: "none",
-              cursor: importState.status === "loading" ? "default" : "pointer",
-              background: p.bg2,
-              color: p.fg1,
-              fontSize: 12,
-              opacity: importState.status === "loading" ? 0.6 : 1,
-            }}
-          >
-            {importState.status === "loading" ? "Importing…" : "Import my history"}
-          </button>
-          {importState.status === "done" && (
-            <div style={{ fontSize: 11, color: p.muted, marginTop: 4 }}>
-              Imported {importState.imported} run{importState.imported === 1 ? "" : "s"}.
+          {demo && (
+            <div style={{ background: p.panel, padding: "10px 12px", fontSize: 12, lineHeight: 1.5 }}>
+              <span style={{ ...labelStyle(p), color: p.red, display: "block", marginBottom: 4 }}>Note</span>
+              Demo mode: made-up runs around Berlin. Try playback and the year filter.
             </div>
           )}
-          {importState.status === "error" && (
-            <div style={{ fontSize: 11, color: p.red, marginTop: 4 }}>Import failed — try again.</div>
-          )}
+
+          <section>
+            <SectionHead number="1" title="View" p={p} />
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", border: `1px solid ${p.ink}` }}>
+              {(["static", "playback"] as const).map((m, i) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  style={{
+                    ...cellStyle(mode === m, p),
+                    border: "none",
+                    borderLeft: i === 1 ? `1px solid ${p.ink}` : "none",
+                    padding: "10px 12px",
+                  }}
+                >
+                  {m === "static" ? "All runs" : "Playback"}
+                </button>
+              ))}
+            </div>
+
+            {mode === "playback" && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ display: "flex", alignItems: "stretch", gap: 8, marginBottom: 10 }}>
+                  <button
+                    onClick={playback.toggle}
+                    aria-label={playback.playing ? "Pause" : "Play"}
+                    style={{
+                      border: "none",
+                      width: 40,
+                      height: 36,
+                      background: p.red,
+                      color: "#ffffff",
+                      cursor: "pointer",
+                      fontSize: 14,
+                    }}
+                  >
+                    {playback.playing ? "❚❚" : "▶"}
+                  </button>
+                  <select
+                    value={playback.speed}
+                    onChange={(e) => playback.setSpeed(Number(e.target.value))}
+                    style={{
+                      flex: 1,
+                      background: p.bg,
+                      color: p.ink,
+                      border: `1px solid ${p.ink}`,
+                      borderRadius: 0,
+                      padding: "0 8px",
+                      fontFamily: FONT,
+                      fontSize: 12,
+                    }}
+                  >
+                    {[0.5, 1, 2, 4, 8].map((s) => (
+                      <option key={s} value={s}>
+                        Speed {s}×
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.001}
+                  value={playback.progress}
+                  onChange={(e) => playback.scrubTo(Number(e.target.value))}
+                  style={{ width: "100%", accentColor: p.red }}
+                  aria-label="Playback position"
+                />
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: p.muted, fontVariantNumeric: "tabular-nums" }}>
+                  <span>{runs[playback.runIndex]?.date ?? "—"}</span>
+                  <span>{Math.round(playback.progress * 100)}%</span>
+                </div>
+              </div>
+            )}
+          </section>
+
+          <section style={{ flex: 1 }}>
+            <SectionHead number="2" title="Year" p={p} />
+            <div style={{ display: "flex", flexDirection: "column" }}>
+              <button onClick={() => setYear("all")} style={rowStyle(year === "all", p)}>
+                <span>All years</span>
+                <span>{allRuns.length}</span>
+              </button>
+              {runsPerYear.map(([y, count]) => (
+                <button key={y} onClick={() => setYear(y)} style={rowStyle(year === y, p)}>
+                  <span>{y}</span>
+                  <span>{count}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <SectionHead number="3" title="Data" p={p} />
+            <dl style={{ display: "grid", gridTemplateColumns: "1fr auto", fontSize: 12, rowGap: 6, fontVariantNumeric: "tabular-nums" }}>
+              <dt style={{ color: p.muted }}>Runs shown</dt>
+              <dd>{runs.length}</dd>
+              <dt style={{ color: p.muted }}>Distance</dt>
+              <dd>{Math.round(totalKm).toLocaleString("en-GB")} km</dd>
+              <dt style={{ color: p.muted }}>Source</dt>
+              <dd>{demo ? "Sample data" : "Strava"}</dd>
+            </dl>
+
+            {!demo && (
+              <div style={{ marginTop: 14 }}>
+                <button
+                  onClick={importHistory}
+                  disabled={importState.status === "loading"}
+                  style={{
+                    ...cellStyle(false, p),
+                    width: "100%",
+                    padding: "10px 12px",
+                    cursor: importState.status === "loading" ? "default" : "pointer",
+                    opacity: importState.status === "loading" ? 0.6 : 1,
+                  }}
+                >
+                  {importState.status === "loading" ? "Importing…" : "Import my history"}
+                </button>
+                {importState.status === "done" && (
+                  <div style={{ fontSize: 11, color: p.muted, marginTop: 6 }}>
+                    Imported {importState.imported} run{importState.imported === 1 ? "" : "s"}.
+                  </div>
+                )}
+                {importState.status === "error" && (
+                  <div style={{ fontSize: 11, color: p.red, marginTop: 6 }}>Import failed. Try again.</div>
+                )}
+              </div>
+            )}
+          </section>
+
+          <div style={{ ...labelStyle(p), fontSize: 9 }}>Powered by Strava</div>
         </div>
       </div>
 
@@ -242,15 +271,59 @@ export default function RunsMap({
   );
 }
 
+function SectionHead({ number, title, p }: { number: string; title: string; p: Palette }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        gap: 14,
+        borderTop: `1px solid ${p.ink}`,
+        paddingTop: 8,
+        marginBottom: 12,
+        fontSize: 11,
+        fontWeight: 700,
+        letterSpacing: "0.12em",
+        textTransform: "uppercase",
+      }}
+    >
+      <span style={{ color: p.red }}>{number}</span>
+      <span>{title}</span>
+    </div>
+  );
+}
+
+function labelStyle(p: Palette): React.CSSProperties {
+  return { fontSize: 10, fontWeight: 700, letterSpacing: "0.14em", textTransform: "uppercase", color: p.muted };
+}
+
+function cellStyle(active: boolean, p: Palette): React.CSSProperties {
+  return {
+    border: `1px solid ${p.ink}`,
+    borderRadius: 0,
+    background: active ? p.ink : p.bg,
+    color: active ? p.onInk : p.ink,
+    cursor: "pointer",
+    fontFamily: FONT,
+    fontSize: 11,
+    fontWeight: 700,
+    letterSpacing: "0.1em",
+    textTransform: "uppercase",
+  };
+}
+
 function rowStyle(active: boolean, p: Palette): React.CSSProperties {
   return {
+    display: "flex",
+    justifyContent: "space-between",
     textAlign: "left",
-    padding: "6px 10px",
-    borderRadius: 6,
+    padding: "7px 10px",
     border: "none",
+    borderBottom: `1px solid ${p.faint}`,
     cursor: "pointer",
-    background: active ? p.blue : "transparent",
-    color: active ? p.bg : p.fg1,
+    background: active ? p.ink : "transparent",
+    color: active ? p.onInk : p.ink,
+    fontFamily: FONT,
     fontSize: 13,
+    fontVariantNumeric: "tabular-nums",
   };
 }

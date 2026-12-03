@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Strava Runs Map",
-  description: "All my Strava runs, ever.",
+  title: "Trace",
+  description: "Every run I've logged, mapped and replayed. Data from Strava.",
 };
 
 export default function RootLayout({
